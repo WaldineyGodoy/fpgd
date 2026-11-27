@@ -5,7 +5,7 @@ import { renderPdfComAssinatura } from '../_shared/pdf.ts';
 import {
   admin, handler, json, HttpError, asaas, onlyDigits, phoneBR, requireFields,
   evolutionSendText, resendSend, maskSecret,
-  getConfig, documenso, documensoEnviar, documensoStatus,
+  getConfig, documenso, documensoEnviar, documensoStatus, documensoApagar,
 } from '../_shared/crm.ts';
 import type { SupabaseClient } from 'npm:@supabase/supabase-js@2.93.3';
 
@@ -183,7 +183,7 @@ Deno.serve(handler(async (req) => {
     }
     if (chave === 'documenso') {
       const { cfg: dc, propria } = await documensoDoTenant(db, cid);
-      const r = await documenso(dc, '/documents?page=1&perPage=1');
+      const r = await documenso(dc, '/document?page=1&perPage=1');
       return json({ ok: true, detalhe: `${propria ? 'Conta própria' : 'Conta da FPGD'} no Documenso conectada (${r.totalPages ?? 0} página(s) de documentos)` });
     }
     if (chave === 'openrouter') {
@@ -248,7 +248,7 @@ Deno.serve(handler(async (req) => {
     const contCfg = await getTenantConfig(db, cid, 'documenso');
     // reenvio: apaga o envelope anterior para o cliente não ficar com dois links válidos
     if (ct.documenso_document_id && ct.status === 'enviado') {
-      await documenso(dc, `/documents/${ct.documenso_document_id}`, { method: 'DELETE' }).catch(() => {});
+      await documensoApagar(dc, ct.documenso_document_id).catch(() => {});
     }
 
     const titulo = `Contrato — ${empresa} — ${cli.nome}`;

@@ -63,8 +63,8 @@ Deno.serve(handler(async (req) => {
     const cfg = await getConfig(db, chave);
     if (chave === 'documenso') {
       requireFields(cfg, ['api_token'], 'Documenso');
-      const r = await documenso(cfg, '/documents?page=1&perPage=1');
-      return json({ ok: true, detalhe: `Conectado ao Documenso (${r.totalPages ?? 0} página(s) de documentos)` });
+      const r = await documenso(cfg, '/document?page=1&perPage=1');
+      return json({ ok: true, detalhe: `Conectado ao Documenso (${r.count ?? r.totalPages ?? 0} documento(s) no time)` });
     }
     if (chave === 'autentique') {
       requireFields(cfg, ['token'], 'Autentique');
