@@ -80,12 +80,17 @@ Deno.serve(handler(async (req) => {
       return json({ ok: true, detalhe: `Instância ${cfg.instance}: ${b.instance?.state || b.state || 'ok'}` });
     }
     if (chave === 'resend') {
-      requireFields(cfg, ['api_key', 'from'], 'Resend');
+      requireFields(cfg, ['api_key'], 'Resend');
       const r = await fetch('https://api.resend.com/domains', { headers: { Authorization: `Bearer ${cfg.api_key}` } });
       if (!r.ok) throw new HttpError(502, `Resend respondeu ${r.status}`);
       const b = await r.json();
-      const n = b.data?.length ?? 0;
-      return json({ ok: true, detalhe: `${n} domínio(s) na conta` });
+      const doms = (b.data || []) as { name: string; status: string }[];
+      const verificados = doms.filter((d) => d.status === 'verified').map((d) => d.name);
+      const lista = doms.map((d) => `${d.name} (${d.status === 'verified' ? 'verificado' : d.status})`).join(', ') || 'nenhum domínio';
+      const dom = String(cfg.from || '').match(/@([^>\s]+)/)?.[1]?.toLowerCase();
+      if (!cfg.from) throw new HttpError(400, `Resend conectado. Domínios: ${lista}. Preencha o Remetente com um endereço de um domínio verificado.`);
+      if (dom && !verificados.includes(dom)) throw new HttpError(400, `O remetente usa ${dom}, que não está verificado no Resend. Domínios: ${lista}.`);
+      return json({ ok: true, detalhe: `Remetente ${cfg.from} pronto · domínios: ${lista}` });
     }
     if (chave === 'asaas') {
       requireAsaas(cfg);
