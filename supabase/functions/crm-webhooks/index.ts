@@ -97,7 +97,7 @@ Deno.serve(async (req) => {
       } else secret = (await getConfig(db, 'documenso')).webhook_secret;
       if (!secret || req.headers.get('x-documenso-secret') !== secret) return deny();
 
-      const event = String(payload.event || '').toUpperCase();
+      const event = String(payload.event || '').toUpperCase().replace(/[.-]/g, '_'); // document.completed ou DOCUMENT_COMPLETED
       const d = payload.payload || {};
       const ext = String(d.externalId || '');
       const docId = d.id != null ? String(d.id) : '';
