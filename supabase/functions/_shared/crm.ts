@@ -369,13 +369,15 @@ export async function notificarCobranca(db: SupabaseClient, p: Record<string, an
 /** Depois do 1º pagamento: cria a assinatura mensal no Asaas a partir do próximo vencimento do plano. */
 export async function ativarRecorrencia(db: SupabaseClient, companyId: string) {
   const { data: fin } = await db.from('associado_financeiro').select('*').eq('company_id', companyId).maybeSingle();
-  if (!fin || fin.asaas_subscription_id) return null;
+  const cfg = await getConfig(db, 'asaas');
+  const amb = cfg.ambiente === 'producao' ? 'producao' : 'sandbox';
+  const mesmoAmbiente = (fin?.asaas_ambiente || 'sandbox') === amb;
+  if (!fin || (mesmoAmbiente && fin.asaas_subscription_id)) return null;
   const { data: c } = await db.from('companies').select('*').eq('id', companyId).single();
   const { data: plano } = await db.from('planos').select('*').eq('id', c.plano_id).maybeSingle();
   if (!plano) throw new HttpError(400, 'Associado sem plano: não dá para ligar a cobrança recorrente.');
-  const cfg = await getConfig(db, 'asaas');
   requireAsaas(cfg);
-  const customer = await asaasCliente(cfg, c, fin.asaas_customer_id);
+  const customer = await asaasCliente(cfg, c, mesmoAmbiente ? fin.asaas_customer_id : null);
   const due = proximoVencimento(plano.dia_vencimento, 20);
   const sub = await asaas(cfg, '/subscriptions', {
     method: 'POST',
@@ -386,7 +388,7 @@ export async function ativarRecorrencia(db: SupabaseClient, companyId: string) {
     },
   });
   await db.from('associado_financeiro').update({
-    asaas_customer_id: customer, asaas_subscription_id: sub.id, status_assinatura: sub.status || 'ACTIVE',
+    asaas_customer_id: customer, asaas_subscription_id: sub.id, status_assinatura: sub.status || 'ACTIVE', asaas_ambiente: amb,
     proximo_vencimento: sub.nextDueDate || due, valor: plano.valor, updated_at: new Date().toISOString(),
   }).eq('company_id', companyId);
   await logEvento(db, companyId, 'cobranca', `Cobrança recorrente ligada no Asaas: ${plano.nome}, ${brlFmt(Number(plano.valor))}, próximo vencimento ${dataFmt(due)}.`);

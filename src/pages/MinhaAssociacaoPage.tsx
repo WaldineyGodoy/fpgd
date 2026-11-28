@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { ExternalLink, FileSignature, Mail } from 'lucide-react';
 import { supabase } from '../supabaseClient';
 import { useSession } from '../components/AppLayout';
-import { CICLO_LABEL, brl, callFn, dataBR, matriculaLabel, nomeAssociado, type Associado, type Contrato, type Plano } from '../crm/data';
+import { CICLO_LABEL, ambienteAsaas, brl, callFn, dataBR, filtroAmbiente, matriculaLabel, nomeAssociado, type Associado, type Contrato, type Plano } from '../crm/data';
 import { PageHeader, StatusChip, contratoMeta } from '../crm/ui';
 
 interface Cob { id: string; valor: number; vencimento: string; status: string; pago_em: string | null; invoice_url: string | null; descricao: string | null }
@@ -28,8 +28,9 @@ const MinhaAssociacaoPage: React.FC = () => {
       const { data: ct } = await supabase.from('contratos').select('*').eq('company_id', companyId).neq('status', 'cancelado')
         .order('created_at', { ascending: false }).limit(1);
       setContrato((ct?.[0] as Contrato) || null);
+      const amb = await ambienteAsaas();
       const { data: cb } = await supabase.from('cobrancas').select('id, valor, vencimento, status, pago_em, invoice_url, descricao')
-        .eq('company_id', companyId).order('vencimento', { ascending: false }).limit(24);
+        .eq('company_id', companyId).or(filtroAmbiente(amb)).order('vencimento', { ascending: false }).limit(24);
       setCobs((cb || []) as Cob[]);
       return { status: c?.status_associado as string | undefined, temContrato: Boolean(ct?.length), temCobranca: Boolean(cb?.length) };
     }

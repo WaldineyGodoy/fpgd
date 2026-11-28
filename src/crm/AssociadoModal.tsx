@@ -6,7 +6,7 @@ import TenantCrmTab from '../tenant/TenantCrmTab';
 import { supabase } from '../supabaseClient';
 import {
   ASSOCIADO_COLS, STATUS, ASAAS_STATUS, CICLO_LABEL, DEFAULT_CONTRATO, brl, callFn, dataBR, formatCnpj, formatPhone,
-  matriculaLabel, nomeAssociado, renderContrato,
+  matriculaLabel, nomeAssociado, renderContrato, ambienteAsaas,
   type Associado, type Contrato, type Evento, type Financeiro, type Plano,
 } from './data';
 import { Field, StatusChip, contratoMeta, useToast } from './ui';
@@ -48,7 +48,9 @@ const AssociadoModal: React.FC<Props> = ({ id, planos, onClose, onChanged }) => 
     setA(ra.data as Associado);
     setForm(ra.data as Associado);
     setContratos((rc.data || []) as Contrato[]);
-    setFin((rf.data as Financeiro) || null);
+    const amb = await ambienteAsaas();
+    const f = rf.data as (Financeiro & { asaas_ambiente?: string | null }) | null;
+    setFin(f && (f.asaas_ambiente || 'sandbox') === amb ? f : null);
     setEventos((re.data || []) as Evento[]);
   }, [id]);
 

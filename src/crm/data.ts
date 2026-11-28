@@ -112,6 +112,17 @@ export function formatPhone(v: string | null) {
 }
 
 /** Chama uma Edge Function e devolve a mensagem de erro do servidor em vez do genérico. */
+let ambientePromise: Promise<string> | null = null;
+/** Ambiente do Asaas em uso (sandbox ou produção). Registros do outro ambiente ficam fora das telas. */
+export function ambienteAsaas(): Promise<string> {
+  if (!ambientePromise) {
+    ambientePromise = Promise.resolve(supabase.rpc('asaas_ambiente_atual')).then(({ data }) => (data as string) || 'sandbox', () => 'sandbox');
+  }
+  return ambientePromise;
+}
+/** Filtro do PostgREST: lançamentos manuais + cobranças do Asaas do ambiente atual. */
+export const filtroAmbiente = (amb: string) => `origem.eq.manual,asaas_ambiente.eq.${amb}`;
+
 export async function callFn<T = any>(name: string, body: Record<string, unknown>): Promise<T> {
   const { data, error } = await supabase.functions.invoke(name, { body });
   if (error) {

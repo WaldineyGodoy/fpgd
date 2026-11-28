@@ -59,7 +59,10 @@ Deno.serve(handler(async (req) => {
   const companyId = body.company_id as string;
   const { data: c } = await db.from('companies').select('*').eq('id', companyId).maybeSingle();
   if (!c) throw new HttpError(404, 'Associado não encontrado.');
-  const { data: fin } = await db.from('associado_financeiro').select('*').eq('company_id', companyId).maybeSingle();
+  const amb = cfg.ambiente === 'producao' ? 'producao' : 'sandbox';
+  const { data: fin0 } = await db.from('associado_financeiro').select('*').eq('company_id', companyId).maybeSingle();
+  // assinatura/cliente de outro ambiente (ex.: sandbox) não existe no ambiente atual
+  const fin = fin0 && (fin0.asaas_ambiente || 'sandbox') === amb ? fin0 : null;
 
   if (body.action === 'assinar') {
     const { data: plano } = await db.from('planos').select('*').eq('id', body.plano_id || c.plano_id).maybeSingle();
@@ -101,7 +104,7 @@ Deno.serve(handler(async (req) => {
     for (const p of (pays.data || [])) await upsertCobranca(db, p, c.id);
 
     await db.from('associado_financeiro').upsert({
-      company_id: c.id, asaas_customer_id: customerId, asaas_subscription_id: sub.id, valor: plano.valor,
+      company_id: c.id, asaas_customer_id: customerId, asaas_subscription_id: sub.id, valor: plano.valor, asaas_ambiente: amb,
       proximo_vencimento: sub.nextDueDate || due, status_assinatura: sub.status || 'ACTIVE',
       ultimo_pagamento_status: first?.status || null, invoice_url: first?.invoiceUrl || null,
       updated_at: new Date().toISOString(),

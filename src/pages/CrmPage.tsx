@@ -3,7 +3,7 @@ import { useSearchParams } from 'react-router-dom';
 import { Search, LayoutGrid, Rows3, MapPin, FileSignature, RefreshCw, ArrowUpDown, UserPlus } from 'lucide-react';
 import { supabase } from '../supabaseClient';
 import {
-  ASSOCIADO_COLS, STATUS, brl, dataBR, formatCnpj, matriculaLabel, nomeAssociado,
+  ASSOCIADO_COLS, STATUS, ambienteAsaas, brl, dataBR, formatCnpj, matriculaLabel, nomeAssociado,
   type Associado, type Contrato, type Financeiro, type Plano, type StatusAssociado, statusLabel,
 } from '../crm/data';
 import { PageHeader, StatusChip, STATUS_BG, contratoMeta, useToast } from '../crm/ui';
@@ -43,7 +43,7 @@ const CrmPage: React.FC = () => {
       supabase.from('companies').select(ASSOCIADO_COLS).eq('user_type', 'integrador').order('matricula', { ascending: true }),
       supabase.from('planos').select('*').order('valor'),
       supabase.from('contratos').select('company_id, status, created_at').order('created_at', { ascending: false }),
-      supabase.from('associado_financeiro').select('*'),
+      ambienteAsaas().then((amb) => supabase.from('associado_financeiro').select('*').eq('asaas_ambiente', amb)),
     ]);
     if (a.error) { setLoadError(a.error.message); setLoading(false); return; }
     setRows((a.data || []) as Associado[]);

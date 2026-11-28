@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { RefreshCw, Plus, Search, ExternalLink, Banknote, Trash2, X, Save } from 'lucide-react';
 import { supabase } from '../supabaseClient';
-import { brl, callFn, dataBR, nomeAssociado, matriculaLabel } from '../crm/data';
+import { ambienteAsaas, brl, callFn, dataBR, filtroAmbiente, nomeAssociado, matriculaLabel } from '../crm/data';
 import { Field, PageHeader, useToast } from '../crm/ui';
 import { useSession } from '../components/AppLayout';
 
@@ -50,8 +50,10 @@ const PagamentosPage: React.FC = () => {
   const [novo, setNovo] = useState(false);
 
   const load = useCallback(async () => {
+    const amb = await ambienteAsaas();
     const { data, error } = await supabase.from('cobrancas')
       .select('*, companies(nome_fantasia, razao_social, matricula)')
+      .or(filtroAmbiente(amb))
       .order('vencimento', { ascending: false }).limit(2000);
     if (error) { toast('error', `Não foi possível carregar os pagamentos: ${error.message}`); setRows([]); return; }
     setRows((data || []) as Cobranca[]);

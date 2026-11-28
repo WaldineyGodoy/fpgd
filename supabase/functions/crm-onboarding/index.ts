@@ -91,10 +91,14 @@ Deno.serve(handler(async (req) => {
   }
 
   // 3) 1º boleto (adesão)
-  const { data: fin } = await db.from('associado_financeiro').select('*').eq('company_id', c.id).maybeSingle();
+  // Registros de outro ambiente do Asaas (ex.: testes no sandbox) não contam: o id não existe no ambiente atual.
+  const cfgAsaas = await getConfig(db, 'asaas');
+  const amb = cfgAsaas.ambiente === 'producao' ? 'producao' : 'sandbox';
+  const { data: fin0 } = await db.from('associado_financeiro').select('*').eq('company_id', c.id).maybeSingle();
+  const fin = fin0 && (fin0.asaas_ambiente || 'sandbox') === amb ? fin0 : null;
   if (!fin?.adesao_payment_id && !fin?.asaas_subscription_id) {
     try {
-      const cfg = await getConfig(db, 'asaas');
+      const cfg = cfgAsaas;
       requireAsaas(cfg);
       const customer = await asaasCliente(cfg, c, fin?.asaas_customer_id);
       const dias = Math.max(1, Number(auto.dias_vencimento_adesao) || 3);
@@ -108,8 +112,8 @@ Deno.serve(handler(async (req) => {
       });
       await upsertCobranca(db, p, c.id);
       await db.from('associado_financeiro').upsert({
-        company_id: c.id, asaas_customer_id: customer, adesao_payment_id: p.id, valor: plano.valor,
-        status_assinatura: 'AGUARDANDO_ADESAO', ultimo_pagamento_status: p.status, invoice_url: p.invoiceUrl,
+        company_id: c.id, asaas_customer_id: customer, adesao_payment_id: p.id, valor: plano.valor, asaas_ambiente: amb,
+        asaas_subscription_id: null, ultimo_pagamento_em: null, status_assinatura: 'AGUARDANDO_ADESAO', ultimo_pagamento_status: p.status, invoice_url: p.invoiceUrl,
         proximo_vencimento: p.dueDate, onboarding_em: new Date().toISOString(), updated_at: new Date().toISOString(),
       });
       await logEvento(db, c.id, 'cobranca', `Boleto de adesão criado no Asaas: ${plano.nome}, vencimento ${String(p.dueDate).split('-').reverse().join('/')}.`);
@@ -123,7 +127,7 @@ Deno.serve(handler(async (req) => {
   }
 
   // Aviso à equipe (uma vez, no primeiro onboarding)
-  if (!fin?.onboarding_em && auto.email_equipe) {
+  if (!fin0?.onboarding_em && auto.email_equipe) {
     try {
       const rs = await getConfig(db, 'resend');
       if (rs.api_key && rs.from) {
