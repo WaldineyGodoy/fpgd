@@ -111,11 +111,13 @@ Deno.serve(handler(async (req) => {
         },
       });
       await upsertCobranca(db, p, c.id);
-      await db.from('associado_financeiro').upsert({
+      const up = await db.from('associado_financeiro').upsert({
         company_id: c.id, asaas_customer_id: customer, adesao_payment_id: p.id, valor: plano.valor, asaas_ambiente: amb,
         asaas_subscription_id: null, ultimo_pagamento_em: null, status_assinatura: 'AGUARDANDO_ADESAO', ultimo_pagamento_status: p.status, invoice_url: p.invoiceUrl,
         proximo_vencimento: p.dueDate, onboarding_em: new Date().toISOString(), updated_at: new Date().toISOString(),
       });
+      // sem este registro o webhook não reconhece o pagamento da adesão: falha visível, não silenciosa
+      if (up.error) avisos.push(`Financeiro não gravado (${up.error.message}); o pagamento não ativará o associado sozinho.`);
       await logEvento(db, c.id, 'cobranca', `Boleto de adesão criado no Asaas: ${plano.nome}, vencimento ${String(p.dueDate).split('-').reverse().join('/')}.`);
       const n = await notificarCobranca(db, p, c.id, true);
       avisos.push(...n.avisos);
