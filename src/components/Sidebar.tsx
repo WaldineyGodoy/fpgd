@@ -42,7 +42,7 @@ const Sidebar: React.FC<SidebarProps> = ({ session, ticketsEnabled, open, onClos
         { label: 'Associados', icon: Users, path: '/crm', end: true, show: isStaff },
         { label: 'Pagamentos', icon: Wallet, path: '/crm/pagamentos', show: isStaff },
         { label: 'Configurações', icon: Settings, path: '/crm/configuracoes', show: isStaff },
-        { label: 'Minha associação', icon: BadgeCheck, path: '/associacao', show: !isStaff && role === 'integrador' },
+        { label: 'Minha associação', icon: BadgeCheck, path: '/associacao', show: !isStaff && !!session.companyId },
       ],
     },
     {
