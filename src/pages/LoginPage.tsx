@@ -2,6 +2,7 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { supabase } from '../supabaseClient';
+import { callFn } from '../crm/data';
 import { Eye, EyeOff, Send, CheckCircle2, X, Wrench, Home, ArrowRight } from 'lucide-react';
 import Logo from '../components/Logo';
 import { PHOTOS } from '../components/landing/media';
@@ -41,7 +42,9 @@ const LoginPage: React.FC = () => {
       if (error) throw error;
       navigate('/inicio');
     } catch (err: any) {
-      setError('Credenciais inválidas ou erro no login.');
+      setError(err?.code === 'email_not_confirmed' || /not confirmed/i.test(err?.message || '')
+        ? 'Seu e-mail ainda não foi confirmado. Clique em "Esqueci a senha": o link que chegar confirma o e-mail e cria uma nova senha.'
+        : 'E-mail ou senha incorretos.');
     } finally {
       setLoading(false);
     }
@@ -54,18 +57,12 @@ const LoginPage: React.FC = () => {
     }
     setLoading(true);
     try {
-      const { error } = await supabase.auth.resetPasswordForEmail(email, {
-        redirectTo: window.location.origin + window.location.pathname + '#/reset-password',
-      });
-      if (error) throw error;
+      // Envio próprio (Resend, remetente fpgd.site): o SMTP padrão do Supabase é barrado por vários provedores.
+      await callFn('auth-recuperar', { email: email.trim() });
       setShowSuccessModal(true);
       setError('');
     } catch (err: any) {
-      if (err.message === 'email rate limit exceeded') {
-        setError('Muitas solicitações seguidas. Por favor, aguarde 1 minuto e tente novamente.');
-      } else {
-        setError(err.message);
-      }
+      setError(err?.message || 'Não foi possível enviar o link agora. Tente de novo em alguns minutos.');
     } finally {
       setLoading(false);
     }

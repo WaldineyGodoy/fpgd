@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Search, ShieldCheck, Shield, Headset, Building2, KeyRound, RefreshCw, ExternalLink } from 'lucide-react';
 import { supabase } from '../supabaseClient';
+import { callFn } from '../crm/data';
 import { formatCnpj, matriculaLabel } from '../crm/data';
 import { PageHeader, useToast } from '../crm/ui';
 
@@ -100,10 +101,11 @@ const AdminPage: React.FC = () => {
   const redefinirSenha = async (a: Acesso) => {
     if (!a.login_email || !confirm(`Enviar um link de redefinição de senha para ${a.login_email}?`)) return;
     setSalvando(a.id);
-    const { error } = await supabase.auth.resetPasswordForEmail(a.login_email, { redirectTo: `${window.location.origin}/` });
+    try {
+      await callFn('auth-recuperar', { email: a.login_email });
+      toast('ok', `Link de redefinição enviado para ${a.login_email}.`);
+    } catch (e) { toast('error', (e as Error).message); }
     setSalvando(null);
-    if (error) toast('error', error.message);
-    else toast('ok', `Link de redefinição enviado para ${a.login_email}.`);
   };
 
   return (
