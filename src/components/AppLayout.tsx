@@ -16,13 +16,14 @@ export interface Session {
   companyId: string | null;
   userName: string;
   crmHabilitado: boolean; // associado com CRM próprio (white label)
+  financeiro: boolean;    // superadmin ou admin com função financeira: lança despesas
 }
 const SessionContext = createContext<Session>({
-  role: 'cliente', isAdmin: false, canManage: false, isStaff: false, companyId: null, userName: '', crmHabilitado: false,
+  role: 'cliente', isAdmin: false, canManage: false, isStaff: false, companyId: null, userName: '', crmHabilitado: false, financeiro: false,
 });
 export const useSession = () => useContext(SessionContext);
 
-export type Access = 'staff' | 'manage' | 'root' | 'tenant';
+export type Access = 'staff' | 'manage' | 'root' | 'tenant' | 'associado';
 
 interface AppLayoutProps {
   children: React.ReactNode;
@@ -49,7 +50,7 @@ const AppLayout: React.FC<AppLayoutProps> = ({ children, access, feature }) => {
       if (!s) { navigate('/login'); return; }
       const { data: company } = await supabase
         .from('companies')
-        .select('id, user_type, is_admin, nome_fantasia, razao_social, crm_habilitado')
+        .select('id, user_type, is_admin, funcao_financeira, nome_fantasia, razao_social, crm_habilitado')
         .eq('auth_user_id', s.user.id)
         .maybeSingle();
       if (!alive) return;
@@ -62,6 +63,7 @@ const AppLayout: React.FC<AppLayoutProps> = ({ children, access, feature }) => {
         companyId: company?.id ?? null,
         userName: company?.nome_fantasia || company?.razao_social || s.user.email?.split('@')[0] || 'Usuário',
         crmHabilitado: company?.crm_habilitado === true,
+        financeiro: role === 'superadmin' || (isAdmin && company?.funcao_financeira === true),
       });
     })();
     return () => { alive = false; };
@@ -86,7 +88,8 @@ const AppLayout: React.FC<AppLayoutProps> = ({ children, access, feature }) => {
     || (access === 'staff' && session.isStaff)
     || (access === 'manage' && session.canManage)
     || (access === 'root' && session.role === 'superadmin')
-    || (access === 'tenant' && (session.crmHabilitado || session.role === 'superadmin'));
+    || (access === 'tenant' && (session.crmHabilitado || session.role === 'superadmin'))
+    || (access === 'associado' && (session.isStaff || (session.role === 'integrador' && !!session.companyId)));
 
   return (
     <SessionContext.Provider value={session}>

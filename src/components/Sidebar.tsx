@@ -1,7 +1,7 @@
 import React from 'react';
 import { NavLink, useNavigate } from 'react-router-dom';
 import {
-  LayoutDashboard, Ticket, Kanban, Sun, Users, Settings, Shield, LogOut, Plus, X, Wallet, BadgeCheck, Contact, FileBarChart, Calculator, SlidersHorizontal,
+  LayoutDashboard, Ticket, Kanban, Sun, Users, Settings, Shield, LogOut, Plus, X, Wallet, BadgeCheck, CalendarDays, Contact, FileBarChart, Calculator, SlidersHorizontal,
 } from 'lucide-react';
 import { supabase } from '../supabaseClient';
 import Logo from './Logo';
@@ -40,6 +40,7 @@ const Sidebar: React.FC<SidebarProps> = ({ session, ticketsEnabled, open, onClos
       title: tenant ? 'FPGD' : 'CRM',
       items: [
         { label: 'Associados', icon: Users, path: '/crm', end: true, show: isStaff },
+        { label: 'Pauta e agenda', icon: CalendarDays, path: '/agenda', show: isStaff || (role === 'integrador' && !!session.companyId) },
         { label: 'Pagamentos', icon: Wallet, path: '/crm/pagamentos', show: isStaff },
         { label: 'Configurações', icon: Settings, path: '/crm/configuracoes', show: isStaff },
         { label: 'Minha associação', icon: BadgeCheck, path: '/associacao', show: !isStaff && !!session.companyId },

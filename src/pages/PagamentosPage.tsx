@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { RefreshCw, Plus, Search, ExternalLink, Banknote, Trash2, X, Save } from 'lucide-react';
+import { RefreshCw, Plus, Search, ExternalLink, Banknote, Trash2, X, Save, Minus } from 'lucide-react';
+import { DespesasPanel, LancarDespesa } from '../financeiro/Despesas';
 import { supabase } from '../supabaseClient';
 import { ambienteAsaas, brl, callFn, dataBR, filtroAmbiente, nomeAssociado, matriculaLabel } from '../crm/data';
 import { Field, PageHeader, useToast } from '../crm/ui';
@@ -39,7 +40,9 @@ const today = () => new Date().toLocaleDateString('en-CA'); // data local, não 
 
 const PagamentosPage: React.FC = () => {
   const toast = useToast();
-  const { canManage } = useSession();
+  const { canManage, financeiro } = useSession();
+  const [despesa, setDespesa] = useState(false);
+  const [versaoDespesas, setVersaoDespesas] = useState(0);
   const [rows, setRows] = useState<Cobranca[] | null>(null);
   const [saldo, setSaldo] = useState<{ v: number | null; erro?: string } | null>(null);
   const [mes, setMes] = useState(thisMonth());
@@ -126,9 +129,10 @@ const PagamentosPage: React.FC = () => {
   return (
     <div>
       <PageHeader title="Pagamentos"
-        description="Mensalidades por boleto, Pix ou cartão no Asaas, mais os recebimentos lançados à mão. O Asaas atualiza esta lista sozinho pelo webhook."
+        description="Mensalidades por boleto, Pix ou cartão no Asaas, os recebimentos lançados à mão e as despesas da associação. O Asaas atualiza esta lista sozinho pelo webhook."
         actions={<>
           <button className="btn btn-secondary" onClick={sync} disabled={busy === 'sync'}><RefreshCw size={16} className={busy === 'sync' ? 'animate-spin' : ''} /> {busy === 'sync' ? 'Sincronizando…' : 'Sincronizar com Asaas'}</button>
+          {financeiro && <button className="btn btn-secondary" onClick={() => setDespesa(true)}><Minus size={16} /> Lançar despesa</button>}
           {canManage && <button className="btn btn-primary" onClick={() => setNovo(true)}><Plus size={16} /> Lançar recebimento</button>}
         </>} />
 
@@ -161,6 +165,7 @@ const PagamentosPage: React.FC = () => {
       </section>
 
       {novo && <NovoLancamento onClose={() => setNovo(false)} onSaved={() => { setNovo(false); load(); }} />}
+      {despesa && <LancarDespesa onClose={() => setDespesa(false)} onSaved={() => { setDespesa(false); setVersaoDespesas((v) => v + 1); loadSaldo(); }} />}
 
       <div className="panel">
         <div className="p-3 md:p-4 border-b border-line flex flex-col lg:flex-row gap-3 lg:items-center">
@@ -247,6 +252,8 @@ const PagamentosPage: React.FC = () => {
           </table>
         </div>
       </div>
+
+      <DespesasPanel versao={versaoDespesas} />
     </div>
   );
 };

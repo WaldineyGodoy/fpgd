@@ -1,5 +1,5 @@
 import React, { createContext, useCallback, useContext, useState } from 'react';
-import { CheckCircle2, AlertTriangle, X } from 'lucide-react';
+import { CheckCircle2, AlertTriangle, X, Crown } from 'lucide-react';
 import type { StatusAssociado, Contrato } from './data';
 import { statusLabel } from './data';
 
@@ -33,6 +33,13 @@ const CONTRATO_META: Record<Contrato['status'], { label: string; cls: string }> 
   cancelado: { label: 'Contrato cancelado', cls: 'text-fg-3' },
 };
 export const contratoMeta = (s: Contrato['status']) => CONTRATO_META[s];
+
+/** Selo da Diretoria (voto com peso 3 na agenda). */
+export const DiretoriaBadge: React.FC<{ className?: string }> = ({ className = '' }) => (
+  <span className={`inline-flex items-center gap-1 h-5 px-2 rounded-full bg-raised border border-line-strong text-[11px] font-bold text-fg ${className}`} title="Diretoria: voto com peso 3 nas pautas">
+    <Crown size={11} className="text-warn" /> Diretoria
+  </span>
+);
 
 export const PageHeader: React.FC<{ title: string; description?: string; actions?: React.ReactNode }> = ({ title, description, actions }) => (
   <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between mb-6">
