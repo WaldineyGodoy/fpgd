@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  Save, FileText, Send, RefreshCw, ExternalLink, MessageCircle, Mail, CreditCard, History, Building2, Copy, Ban, ShieldCheck, LayoutPanelLeft,
+  Save, FileText, Send, RefreshCw, ExternalLink, MessageCircle, Mail, CreditCard, History, Building2, Copy, Ban, ShieldCheck, LayoutPanelLeft, Crown, Landmark,
 } from 'lucide-react';
 import TenantCrmTab from '../tenant/TenantCrmTab';
 import { supabase } from '../supabaseClient';
@@ -9,7 +9,7 @@ import {
   matriculaLabel, nomeAssociado, renderContrato, ambienteAsaas,
   type Associado, type Contrato, type Evento, type Financeiro, type Plano,
 } from './data';
-import { Field, StatusChip, contratoMeta, useToast } from './ui';
+import { DiretoriaBadge, Field, StatusChip, contratoMeta, useToast } from './ui';
 import { useSession } from '../components/AppLayout';
 import Shell from './Sheet';
 
@@ -102,6 +102,7 @@ const AssociadoModal: React.FC<Props> = ({ id, planos, onClose, onChanged }) => 
     <Shell onClose={onClose} panelRef={panelRef} title={a ? nomeAssociado(a) : 'Carregando…'}
       subtitle={a && <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
         <StatusChip status={a.status_associado} />
+        {a.diretoria && <DiretoriaBadge />}
         <span className="tabular-nums">{matriculaLabel(a.matricula)}</span>
         <span className="tabular-nums">{formatCnpj(a.cnpj)}</span>
       </span>}>
@@ -148,6 +149,44 @@ const AssociadoModal: React.FC<Props> = ({ id, planos, onClose, onChanged }) => 
               <div><dt className="text-fg-3 text-xs">Adesão</dt><dd className="tabular-nums mt-0.5">{dataBR(a.data_adesao)}</dd></div>
               <div><dt className="text-fg-3 text-xs">Status desde</dt><dd className="tabular-nums mt-0.5">{dataBR(a.status_alterado_em)}</dd></div>
             </dl>
+            {canManage && (
+              <label className="flex items-center justify-between gap-4 rounded-[10px] bg-field border border-line px-4 py-3 cursor-pointer">
+                <span>
+                  <span className="flex items-center gap-2 text-sm font-semibold"><Crown size={16} className="text-warn" /> Diretoria</span>
+                  <span className="block text-xs text-fg-3 mt-0.5">O voto desta empresa nas pautas da agenda vale 3. Só administradores atribuem.</span>
+                </span>
+                <input type="checkbox" role="switch" className="accent-[#2F8CFF] size-5" checked={a.diretoria} disabled={busy === 'diretoria'}
+                  onChange={async (e) => {
+                    const v = e.target.checked;
+                    setBusy('diretoria');
+                    const { error } = await supabase.from('companies').update({ diretoria: v }).eq('id', a.id);
+                    if (!error) await supabase.from('crm_eventos').insert({ company_id: a.id, tipo: 'acesso', descricao: v ? 'Incluída na Diretoria (voto com peso 3).' : 'Retirada da Diretoria.' });
+                    setBusy(null);
+                    if (error) { toast('error', error.message); return; }
+                    toast('ok', v ? `${nomeAssociado(a)} agora é da Diretoria.` : `${nomeAssociado(a)} saiu da Diretoria.`);
+                    await load(); onChanged();
+                  }} />
+              </label>
+            )}
+            {role === 'superadmin' && a.is_admin && (
+              <label className="flex items-center justify-between gap-4 rounded-[10px] bg-field border border-line px-4 py-3 cursor-pointer">
+                <span>
+                  <span className="flex items-center gap-2 text-sm font-semibold"><Landmark size={16} className="text-energy" /> Função financeira</span>
+                  <span className="block text-xs text-fg-3 mt-0.5">Lança despesas e paga por Pix pela conta Asaas da FPGD, abatendo do saldo da associação.</span>
+                </span>
+                <input type="checkbox" role="switch" className="accent-[#2F8CFF] size-5" checked={a.funcao_financeira} disabled={busy === 'financeiro'}
+                  onChange={async (e) => {
+                    const v = e.target.checked;
+                    setBusy('financeiro');
+                    const { error } = await supabase.from('companies').update({ funcao_financeira: v }).eq('id', a.id);
+                    if (!error) await supabase.from('crm_eventos').insert({ company_id: a.id, tipo: 'acesso', descricao: v ? 'Recebeu a função financeira (lança despesas).' : 'Função financeira removida.' });
+                    setBusy(null);
+                    if (error) { toast('error', error.message); return; }
+                    toast('ok', v ? `${nomeAssociado(a)} agora lança despesas.` : `${nomeAssociado(a)} não lança mais despesas.`);
+                    await load();
+                  }} />
+              </label>
+            )}
             {role === 'superadmin' && (
               <label className="flex items-center justify-between gap-4 rounded-[10px] bg-field border border-line px-4 py-3 cursor-pointer">
                 <span>

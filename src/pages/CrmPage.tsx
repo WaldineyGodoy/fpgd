@@ -6,7 +6,7 @@ import {
   ASSOCIADO_COLS, STATUS, ambienteAsaas, brl, dataBR, formatCnpj, matriculaLabel, nomeAssociado,
   type Associado, type Contrato, type Financeiro, type Plano, type StatusAssociado, statusLabel,
 } from '../crm/data';
-import { PageHeader, StatusChip, STATUS_BG, contratoMeta, useToast } from '../crm/ui';
+import { DiretoriaBadge, PageHeader, StatusChip, STATUS_BG, contratoMeta, useToast } from '../crm/ui';
 import AssociadoModal from '../crm/AssociadoModal';
 
 type View = 'kanban' | 'lista';
@@ -207,7 +207,7 @@ const CrmPage: React.FC = () => {
                           hover:border-line-strong active:scale-[.98] ${dragId === r.id ? 'opacity-40' : ''}`}>
                         <div className="flex items-center justify-between gap-2">
                           <span className="text-[11px] font-semibold tabular-nums text-fg-3">{matriculaLabel(r.matricula)}</span>
-                          {plano && <span className="text-[11px] font-semibold text-fg-2 truncate">{plano.nome}</span>}
+                          {r.diretoria ? <DiretoriaBadge /> : plano && <span className="text-[11px] font-semibold text-fg-2 truncate">{plano.nome}</span>}
                         </div>
                         <h3 className="mt-1 text-sm font-bold leading-snug text-fg group-hover:text-primary-hover transition-colors line-clamp-2">{nomeAssociado(r)}</h3>
                         {r.municipio && (
@@ -253,7 +253,7 @@ const CrmPage: React.FC = () => {
                   return (
                     <tr key={r.id} className="border-b border-line last:border-0 hover:bg-raised/60 transition-colors">
                       <td className="px-4 py-3.5"><StatusChip status={r.status_associado} /></td>
-                      <td className="px-4 py-3.5 tabular-nums text-fg-2 whitespace-nowrap">{matriculaLabel(r.matricula)}</td>
+                      <td className="px-4 py-3.5 tabular-nums text-fg-2 whitespace-nowrap">{matriculaLabel(r.matricula)}{r.diretoria && <DiretoriaBadge className="ml-2 align-middle" />}</td>
                       <td className="px-4 py-3.5 max-w-[280px]">
                         <button className="text-left font-semibold text-primary hover:text-primary-hover hover:underline truncate max-w-full block" onClick={() => openAssociado(r.id)}>
                           {nomeAssociado(r)}

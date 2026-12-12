@@ -15,6 +15,7 @@ import HomePage from './pages/HomePage';
 import AppLayout, { HomeRedirect } from './components/AppLayout';
 import PagamentosPage from './pages/PagamentosPage';
 import MinhaAssociacaoPage from './pages/MinhaAssociacaoPage';
+import AgendaPage from './pages/AgendaPage';
 import { useTicketsEnabled } from './crm/settings';
 import KanbanBoard from './components/KanbanBoard';
 import AdminPage from './pages/AdminPage';
@@ -157,6 +158,12 @@ const AnimatedRoutes = () => {
         <Route path="/meu-crm/configuracoes" element={
           <AppLayout access="tenant">
             <MeuCrmConfigPage />
+          </AppLayout>
+        } />
+
+        <Route path="/agenda" element={
+          <AppLayout access="associado">
+            <AgendaPage />
           </AppLayout>
         } />
 

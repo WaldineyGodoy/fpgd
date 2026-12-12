@@ -1,16 +1,19 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Plus, Save, PlugZap, Trash2, Copy, Eye, EyeOff, Lock, Check, ShieldCheck, Webhook } from 'lucide-react';
+import { useSearchParams } from 'react-router-dom';
 import { setTicketsEnabled, useTicketsEnabled } from '../crm/settings';
+import AgendaSection from '../agenda/AgendaSection';
 import { matriculaLabel, nomeAssociado } from '../crm/data';
 import { supabase } from '../supabaseClient';
 import { CICLO_LABEL, CONTRATO_VARS, DEFAULT_CONTRATO, brl, callFn, type Plano } from '../crm/data';
 import { Field, PageHeader, useToast } from '../crm/ui';
 import { useSession } from '../components/AppLayout';
 
-type SectionId = 'sistema' | 'planos' | 'contrato' | 'evolution' | 'resend' | 'asaas';
+type SectionId = 'sistema' | 'planos' | 'agenda' | 'contrato' | 'evolution' | 'resend' | 'asaas';
 const SECTIONS: { id: SectionId; label: string; desc: string }[] = [
   { id: 'sistema', label: 'Sistema e automação', desc: 'Adesão automática, tickets e admins' },
   { id: 'planos', label: 'Planos e valores', desc: 'Mensalidades oferecidas aos associados' },
+  { id: 'agenda', label: 'Agenda', desc: 'Eventos, orçamentos e destaque' },
   { id: 'contrato', label: 'Contrato e assinatura', desc: 'Modelo do contrato e Documenso' },
   { id: 'evolution', label: 'Evolution', desc: 'WhatsApp' },
   { id: 'resend', label: 'Resend', desc: 'E-mail transacional' },
@@ -24,7 +27,8 @@ const CREDENCIAIS: SectionId[] = ['evolution', 'resend', 'asaas'];
 const CrmConfigPage: React.FC = () => {
   const { role, canManage } = useSession();
   const readOnly = !canManage;
-  const [section, setSection] = useState<SectionId>('sistema');
+  const [params] = useSearchParams();
+  const [section, setSection] = useState<SectionId>(() => (SECTIONS.some((s) => s.id === params.get('secao')) ? params.get('secao') as SectionId : 'sistema'));
   const [cfg, setCfg] = useState<Record<string, Cfg> | null>(null);
   const [cfgError, setCfgError] = useState('');
 
@@ -47,7 +51,7 @@ const CrmConfigPage: React.FC = () => {
         <nav className="panel p-2 lg:sticky lg:top-4 flex lg:flex-col gap-1 overflow-x-auto" aria-label="Seções">
           {SECTIONS.filter((s) => role === 'superadmin' || !CREDENCIAIS.includes(s.id)).map((s) => {
             const active = section === s.id;
-            const ok = !['planos', 'sistema'].includes(s.id) && cfg && isConfigured(s.id, cfg[s.id === 'contrato' ? 'documenso' : s.id]);
+            const ok = !['planos', 'sistema', 'agenda'].includes(s.id) && cfg && isConfigured(s.id, cfg[s.id === 'contrato' ? 'documenso' : s.id]);
             return (
               <button key={s.id} onClick={() => setSection(s.id)}
                 className={`text-left rounded-[10px] px-3 py-2.5 shrink-0 transition-colors ${active ? 'bg-energy-soft text-fg' : 'text-fg-2 hover:bg-raised hover:text-fg'}`}>
@@ -62,7 +66,7 @@ const CrmConfigPage: React.FC = () => {
         </nav>
 
         <div className="min-w-0">
-          {cfgError && !['planos', 'sistema'].includes(section) && (
+          {cfgError && !['planos', 'sistema', 'agenda'].includes(section) && (
             <div className="panel p-4 mb-4 text-sm">Não foi possível ler as configurações: {cfgError}</div>
           )}
           {section === 'sistema' && (
@@ -72,6 +76,7 @@ const CrmConfigPage: React.FC = () => {
             </div>
           )}
           {section === 'planos' && <PlanosSection readOnly={readOnly} />}
+          {section === 'agenda' && <AgendaSection readOnly={readOnly} />}
           {section === 'contrato' && cfg && (
             <div className="space-y-6">
               <ContratoSection cfg={cfg.contrato} readOnly={readOnly} onSaved={loadCfg} />
@@ -118,7 +123,7 @@ const CrmConfigPage: React.FC = () => {
                 { key: 'webhook_token', label: 'Token do webhook', secret: true, hint: 'Gerado pelo botão “Configurar webhook automaticamente”, ou o mesmo valor informado no painel do Asaas.' },
               ]} />
           )}
-          {!['planos', 'sistema'].includes(section) && !cfg && !cfgError && <div className="skeleton h-80" />}
+          {!['planos', 'sistema', 'agenda'].includes(section) && !cfg && !cfgError && <div className="skeleton h-80" />}
         </div>
       </div>
     </div>
@@ -135,7 +140,7 @@ function isConfigured(id: string, c?: Cfg) {
 }
 
 // ---------- Sistema e acessos ----------
-interface AdminRow { id: string; nome_fantasia: string | null; razao_social: string | null; matricula: number | null; email: string | null; auth_user_id: string | null; is_admin: boolean }
+interface AdminRow { id: string; nome_fantasia: string | null; razao_social: string | null; matricula: number | null; email: string | null; auth_user_id: string | null; is_admin: boolean; funcao_financeira: boolean }
 
 const SistemaSection: React.FC<{ readOnly: boolean; isRoot: boolean }> = ({ readOnly, isRoot }) => {
   const toast = useToast();
@@ -145,7 +150,7 @@ const SistemaSection: React.FC<{ readOnly: boolean; isRoot: boolean }> = ({ read
   const [pick, setPick] = useState('');
 
   const load = useCallback(async () => {
-    const { data } = await supabase.from('companies').select('id, nome_fantasia, razao_social, matricula, email, auth_user_id, is_admin')
+    const { data } = await supabase.from('companies').select('id, nome_fantasia, razao_social, matricula, email, auth_user_id, is_admin, funcao_financeira')
       .eq('user_type', 'integrador').order('nome_fantasia');
     setRows((data || []) as AdminRow[]);
   }, []);
@@ -165,6 +170,14 @@ const SistemaSection: React.FC<{ readOnly: boolean; isRoot: boolean }> = ({ read
     await supabase.from('crm_eventos').insert({ company_id: id, tipo: 'acesso', descricao: v ? 'Promovido a administrador da FPGD.' : 'Acesso de administrador removido.' });
     toast('ok', `${r ? nomeAssociado(r) : 'Empresa'} ${v ? 'agora é admin' : 'não é mais admin'}.`);
     setPick('');
+    load();
+  };
+
+  const setFinanceiro = async (r: AdminRow, v: boolean) => {
+    const { error } = await supabase.from('companies').update({ funcao_financeira: v }).eq('id', r.id);
+    if (error) { toast('error', error.message); return; }
+    await supabase.from('crm_eventos').insert({ company_id: r.id, tipo: 'acesso', descricao: v ? 'Recebeu a função financeira (lança despesas).' : 'Função financeira removida.' });
+    toast('ok', v ? `${nomeAssociado(r)} agora lança despesas.` : `${nomeAssociado(r)} não lança mais despesas.`);
     load();
   };
 
@@ -191,7 +204,7 @@ const SistemaSection: React.FC<{ readOnly: boolean; isRoot: boolean }> = ({ read
       <section className="panel">
         <header className="p-5 border-b border-line">
           <h2 className="font-bold">Administradores</h2>
-          <p className="text-sm text-fg-2 mt-1 max-w-2xl">Integradores promovidos a admin acessam o CRM, os Pagamentos e as Configurações com os mesmos poderes do superadmin, exceto ver credenciais e API keys e promover outros admins. Continuam aparecendo como associados.</p>
+          <p className="text-sm text-fg-2 mt-1 max-w-2xl">Integradores promovidos a admin acessam o CRM, os Pagamentos e as Configurações com os mesmos poderes do superadmin, exceto ver credenciais e API keys e promover outros admins. Continuam aparecendo como associados. Com a <b>função financeira</b>, um admin também lança despesas e paga por Pix, abatendo do saldo.</p>
         </header>
         {isRoot && (
           <div className="p-5 border-b border-line flex flex-col sm:flex-row gap-3 sm:items-end">
@@ -215,6 +228,10 @@ const SistemaSection: React.FC<{ readOnly: boolean; isRoot: boolean }> = ({ read
                   <p className="font-semibold">{nomeAssociado(r)}</p>
                   <p className="text-xs text-fg-3 tabular-nums">{matriculaLabel(r.matricula)}{r.email ? ` · ${r.email}` : ''}{r.auth_user_id ? '' : ' · ainda sem login no sistema'}</p>
                 </div>
+                <label className={`inline-flex items-center gap-2 text-xs font-semibold ${isRoot ? 'cursor-pointer text-fg-2' : 'text-fg-3'}`} title="Lança despesas e paga por Pix pela conta Asaas da FPGD">
+                  <input type="checkbox" role="switch" className="accent-[#2F8CFF] size-4" checked={r.funcao_financeira} disabled={!isRoot}
+                    onChange={(e) => setFinanceiro(r, e.target.checked)} /> Função financeira
+                </label>
                 {isRoot && <button className="btn btn-ghost btn-sm" onClick={() => { if (confirm(`Remover o acesso de admin de ${nomeAssociado(r)}?`)) setAdmin(r.id, false); }}>Remover admin</button>}
               </li>
             ))}
